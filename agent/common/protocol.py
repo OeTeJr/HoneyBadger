@@ -2,7 +2,7 @@ import os
 import platform
 from typing import List, Optional, Dict, Any
 
-AGENT_VERSION = "2.0.12"
+AGENT_VERSION = "2.0.13"
 
 def check_system_reboot_pending() -> bool:
     """Check whether the local OS currently reports a pending reboot."""

@@ -51,7 +51,7 @@ def get_database_url() -> str:
 
 class Settings(BaseModel):
     app_name: str = "HoneyBadger"
-    version: str = "2.0.12"
+    version: str = "2.0.13"
     host: str = os.getenv("HONEYBADGER_HOST", "0.0.0.0")
     port: int = int(os.getenv("HONEYBADGER_PORT", "8000"))
     db_url: str = get_database_url()
