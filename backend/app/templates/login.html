@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HoneyBadger | Authentifizierung</title>
+    <!-- Local Vendor Scripts (Offline / Self-contained) -->
+    <script src="/static/js/tailwind.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#070b12',
+                            900: '#0b111e',
+                            850: '#0f1729',
+                            800: '#141e34',
+                            700: '#1e2c4c'
+                        },
+                        badger: {
+                            gold: '#f59e0b',
+                            amber: '#d97706',
+                            emerald: '#10b981'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Lucide Icons -->
+    <script src="/static/js/lucide.min.js"></script>
+    <style>
+        body { font-family: system-ui, -apple-system, sans-serif; }
+    </style>
+</head>
+<body class="bg-navy-950 text-slate-200 min-h-screen flex items-center justify-center p-4 antialiased selection:bg-badger-gold selection:text-navy-950">
+
+    <div class="max-w-md w-full bg-navy-900 border border-navy-800 rounded-2xl shadow-2xl p-8 space-y-6 relative overflow-hidden">
+        
+        <!-- Header & Logo -->
+        <div class="text-center space-y-3">
+            <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center mx-auto shadow-lg shadow-amber-500/20 text-navy-950">
+                <svg class="w-8 h-8 fill-current" viewBox="0 0 24 24">
+                    <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm0 3.2L19 9v4.2c0 4.3-2.9 8.3-7 9.5-4.1-1.2-7-5.2-7-9.5V9l7-3.8zm0 4.3a2.5 2.5 0 00-2.5 2.5c0 1.2.9 2.2 2 2.4v2.6h1v-2.6c1.1-.2 2-1.2 2-2.4a2.5 2.5 0 00-2.5-2.5z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl font-black tracking-widest text-white uppercase">HONEYBADGER</h1>
+                <p class="text-xs font-mono uppercase tracking-wider text-amber-500 font-semibold mt-0.5">Central Fleet & Patch Engine</p>
+            </div>
+        </div>
+
+        <!-- Error Notification -->
+        {% if error %}
+        <div class="p-3.5 rounded-xl bg-red-950/60 border border-red-700/50 text-red-300 text-xs flex items-center gap-2.5">
+            <i data-lucide="alert-circle" class="w-4 h-4 text-red-400 shrink-0"></i>
+            <span>{{ error }}</span>
+        </div>
+        {% endif %}
+
+        <!-- Local Login Form -->
+        <form action="/auth/login" method="POST" class="space-y-4 text-xs font-mono">
+            <div>
+                <label class="block font-semibold uppercase text-slate-400 mb-1 text-[11px] tracking-wider">Benutzername</label>
+                <div class="relative">
+                    <i data-lucide="user" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" name="username" required placeholder="admin" autofocus
+                           class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-navy-950 border border-navy-800 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500 text-xs">
+                </div>
+            </div>
+
+            <div>
+                <label class="block font-semibold uppercase text-slate-400 mb-1 text-[11px] tracking-wider">Passwort</label>
+                <div class="relative">
+                    <i data-lucide="lock" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="password" name="password" required placeholder="••••••••"
+                           class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-navy-950 border border-navy-800 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500 text-xs">
+                </div>
+            </div>
+
+            <button type="submit"
+                    class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold font-sans text-xs uppercase tracking-wider transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-2">
+                <i data-lucide="log-in" class="w-4 h-4 stroke-[2.5]"></i>
+                <span>Anmelden</span>
+            </button>
+        </form>
+
+        <!-- Authentik / SSO Divider -->
+        {% if authentik_enabled %}
+        <div class="relative flex items-center justify-center">
+            <div class="border-t border-navy-800 w-full"></div>
+            <span class="bg-navy-900 px-3 text-[10px] font-mono uppercase text-slate-500 tracking-wider">Oder Single Sign-On</span>
+            <div class="border-t border-navy-800 w-full"></div>
+        </div>
+
+        <div>
+            <a href="/auth/sso/login"
+               class="w-full py-2.5 px-4 rounded-xl bg-navy-850 hover:bg-navy-800 border border-navy-700 hover:border-amber-500/50 text-slate-200 font-sans font-semibold text-xs transition flex items-center justify-center gap-2.5 group">
+                <svg class="w-4 h-4 text-amber-400 group-hover:scale-110 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+                <span>Mit Authentik anmelden (SSO)</span>
+            </a>
+        </div>
+        {% endif %}
+
+        <!-- Footer -->
+        <div class="pt-4 border-t border-navy-800 text-center font-mono text-[10px] text-slate-500">
+            HoneyBadger • © 2026 OeTeJr • MIT License • Gesicherte Verbindung
+        </div>
+
+    </div>
+
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>

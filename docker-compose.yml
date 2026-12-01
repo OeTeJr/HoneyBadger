@@ -1,0 +1,22 @@
+version: '3.8'
+
+services:
+  honeybadger:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: honeybadger:latest
+    container_name: honeybadger-server
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      # Persistente SQLite/Upload-Daten
+      - honeybadger_data:/app/backend/data
+      # Release-Binärdateien direkt vom Git-Repo mounten, damit 'git pull' immer sofort die neuesten Agenten ausliefert:
+      - ./backend/releases:/app/backend/releases:ro
+
+volumes:
+  honeybadger_data:

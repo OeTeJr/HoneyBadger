@@ -1,0 +1,43 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environments
+.venv/
+env/
+venv/
+ENV/
+
+# Configuration and secrets (do not commit!)
+.env
+*.env
+!*.env.example
+
+# Local SQLite databases and temp files
+backend/data/*.db
+*.sqlite3
+*.db
+backend/releases/*.tar.gz
+backend/releases/*.bin
+
+# PyInstaller build artifacts
+build/
+dist/
+*.spec
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS & Log files
+*.log
+Thumbs.db
+Desktop.ini
+.DS_Store

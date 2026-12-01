@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="de" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HoneyBadger | Central Fleet & Patch Engine</title>
+    <!-- Local Vendor Scripts (Offline / Self-contained) -->
+    <script src="/static/js/tailwind.js"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'Arial', 'sans-serif'],
+                        mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', '"Liberation Mono"', '"Courier New"', 'monospace'],
+                    },
+                    colors: {
+                        navy: {
+                            950: '#070b12',
+                            900: '#0b111e',
+                            850: '#0f1729',
+                            800: '#141e34',
+                            700: '#1e2c4c',
+                            600: '#2a3d66'
+                        },
+                        badger: {
+                            gold: '#f59e0b',
+                            amber: '#d97706',
+                            emerald: '#10b981',
+                            cyan: '#06b6d4',
+                            crimson: '#ef4444'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="/static/js/lucide.min.js"></script>
+    <script defer src="/static/js/alpine.min.js"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        body { font-family: system-ui, -apple-system, sans-serif; }
+        code, pre, .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+        code, pre, .font-mono { font-family: 'JetBrains Mono', monospace; }
+        
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #070b12; }
+        ::-webkit-scrollbar-thumb { background: #1e2c4c; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #2a3d66; }
+
+        .progress-striped {
+            background-image: linear-gradient(
+                -45deg, 
+                rgba(255, 255, 255, 0.12) 25%, 
+                transparent 25%, 
+                transparent 50%, 
+                rgba(255, 255, 255, 0.12) 50%, 
+                rgba(255, 255, 255, 0.12) 75%, 
+                transparent 75%, 
+                transparent
+            );
+            background-size: 1.25rem 1.25rem;
+            animation: progress-stripes 1.2s linear infinite;
+        }
+        @keyframes progress-stripes {
+            0% { background-position: 1.25rem 0; }
+            100% { background-position: 0 0; }
+        }
+    </style>
+</head>
+<body class="bg-navy-950 text-slate-200 min-h-screen flex antialiased selection:bg-badger-gold selection:text-navy-950 overflow-x-hidden"
+      x-data="honeyBadgerConsole()" x-init="initWebSocket()">
+
+    <!-- LEFT SIDEBAR NAVIGATION -->
+    <aside class="w-64 bg-navy-900 border-r border-navy-800 flex flex-col shrink-0 select-none z-30 transition-all duration-300"
+           :class="sidebarCollapsed ? 'w-16' : 'w-64'">
+        
+        <!-- Brand Header -->
+        <div class="h-16 px-4 flex items-center justify-between border-b border-navy-800">
+            <div class="flex items-center gap-3 overflow-hidden">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20 text-navy-950">
+                    <svg class="w-5 h-5 fill-current" viewBox="0 0 24 24">
+                        <path d="M12 2L3 7v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V7l-9-5zm0 3.2L19 9v4.2c0 4.3-2.9 8.3-7 9.5-4.1-1.2-7-5.2-7-9.5V9l7-3.8zm0 4.3a2.5 2.5 0 00-2.5 2.5c0 1.2.9 2.2 2 2.4v2.6h1v-2.6c1.1-.2 2-1.2 2-2.4a2.5 2.5 0 00-2.5-2.5z"/>
+                    </svg>
+                </div>
+                <div x-show="!sidebarCollapsed" class="truncate">
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-black text-sm tracking-widest text-white uppercase">HONEYBADGER</span>
+                    </div>
+                    <span class="text-[10px] uppercase font-mono tracking-wider text-amber-500 font-semibold">Fleet & Patch Engine</span>
+                </div>
+            </div>
+            <button @click="sidebarCollapsed = !sidebarCollapsed" class="text-slate-400 hover:text-white p-1 rounded hover:bg-navy-800 transition">
+                <i data-lucide="chevrons-left" class="w-4 h-4 transition-transform" :class="sidebarCollapsed ? 'rotate-180' : ''"></i>
+            </button>
+        </div>
+
+        <!-- Navigation Links -->
+        <nav class="flex-1 py-4 px-2 space-y-1 overflow-y-auto">
+            <a href="#" @click.prevent="currentView = 'fleet'"
+               class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold transition"
+               :class="currentView === 'fleet' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20' : 'text-slate-400 hover:text-white hover:bg-navy-850'">
+                <i data-lucide="layout-grid" class="w-4 h-4 shrink-0"></i>
+                <span x-show="!sidebarCollapsed" class="truncate">Flotten-Übersicht</span>
+                <span x-show="!sidebarCollapsed && hosts.length" class="ml-auto font-mono text-[10px] px-1.5 py-0.5 rounded bg-navy-800 text-slate-300" x-text="hosts.length"></span>
+            </a>
+
+            <a href="#" @click.prevent="showInstallModal = true"
+               class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-navy-850 transition">
+                <i data-lucide="terminal" class="w-4 h-4 shrink-0 text-cyan-400"></i>
+                <span x-show="!sidebarCollapsed" class="truncate">Agent Deployment</span>
+            </a>
+
+            <a href="#" @click.prevent="showCreateHostModal = true"
+               class="flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-navy-850 transition">
+                <i data-lucide="plus-circle" class="w-4 h-4 shrink-0 text-badger-emerald"></i>
+                <span x-show="!sidebarCollapsed" class="truncate">PC manuell anlegen</span>
+            </a>
+        </nav>
+
+        <!-- Bottom Telemetry Card -->
+        <div class="p-3 border-t border-navy-800 bg-navy-950/60" x-show="!sidebarCollapsed">
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-400 mb-1.5">
+                <span class="flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full" :class="wsConnected ? 'bg-badger-emerald animate-pulse' : 'bg-red-500'"></span>
+                    <span x-text="wsConnected ? 'WebSocket Live' : 'Offline'"></span>
+                </span>
+                <span class="text-slate-500 text-[10px]">v1.0.0</span>
+            </div>
+            <div class="p-2 rounded bg-navy-900 border border-navy-800 font-mono text-[10px] text-slate-400">
+                <div class="flex justify-between items-center text-slate-300">
+                    <span>Database</span>
+                    <span class="text-amber-400 font-semibold">PostgreSQL</span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONSOLE WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0 bg-navy-950">
+        
+        <!-- TOP CONTROL BAR -->
+        <header class="h-16 border-b border-navy-800 bg-navy-900/90 backdrop-blur px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+            <!-- Search & Filter Controls -->
+            <div class="flex items-center gap-3 flex-1 max-w-xl">
+                <div class="relative w-full">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+                    <input type="text" x-model="searchQuery" placeholder="Filter nach Host-ID, Name, IP, Patch oder Token..."
+                           class="w-full pl-9 pr-4 py-1.5 rounded-lg bg-navy-950 border border-navy-800 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-amber-500 font-mono transition">
+                </div>
+                <template x-if="searchQuery">
+                    <button @click="searchQuery = ''" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded bg-navy-800">Clear</button>
+                </template>
+            </div>
+
+            <!-- Top Actions -->
+            <div class="flex items-center gap-2 shrink-0">
+                <!-- Layout Toggle (Cards vs Table) -->
+                <div class="flex items-center rounded-lg bg-navy-950 border border-navy-800 p-0.5">
+                    <button @click="displayMode = 'cards'" 
+                            class="px-2.5 py-1 rounded text-xs flex items-center gap-1.5 transition"
+                            :class="displayMode === 'cards' ? 'bg-navy-800 text-amber-400 font-semibold' : 'text-slate-400 hover:text-white'">
+                        <i data-lucide="grid" class="w-3.5 h-3.5"></i>
+                        <span class="hidden md:inline">Kacheln</span>
+                    </button>
+                    <button @click="displayMode = 'table'" 
+                            class="px-2.5 py-1 rounded text-xs flex items-center gap-1.5 transition"
+                            :class="displayMode === 'table' ? 'bg-navy-800 text-amber-400 font-semibold' : 'text-slate-400 hover:text-white'">
+                        <i data-lucide="list" class="w-3.5 h-3.5"></i>
+                        <span class="hidden md:inline">Tabelle</span>
+                    </button>
+                </div>
+
+                <!-- Scan All Button -->
+                <button @click="scanAllHosts()" class="px-3 py-1.5 rounded-lg bg-navy-850 hover:bg-navy-800 text-slate-200 border border-navy-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                    <i data-lucide="radar" class="w-3.5 h-3.5 text-cyan-400"></i>
+                    <span class="hidden sm:inline">Alle scannen</span>
+                </button>
+
+                <!-- Add Host Button -->
+                <button @click="showCreateHostModal = true" class="px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-navy-950 text-xs font-bold flex items-center gap-1.5 transition shadow-sm">
+                    <i data-lucide="plus" class="w-4 h-4 stroke-[3]"></i>
+                    <span>PC anlegen</span>
+                </button>
+
+                <!-- User Session Badge & Logout -->
+                <div class="flex items-center gap-2 pl-2 border-l border-navy-800">
+                    <div class="hidden lg:flex flex-col text-right">
+                        <span class="text-xs font-mono font-bold text-white">{{ current_user.sub if current_user else 'admin' }}</span>
+                        <span class="text-[9px] font-mono text-amber-500 uppercase">{{ current_user.auth_provider if current_user and current_user.auth_provider else 'Lokal' }}</span>
+                    </div>
+                    <a href="/auth/logout" title="Abmelden" class="p-1.5 rounded-lg bg-navy-850 hover:bg-red-950/60 text-slate-400 hover:text-red-400 border border-navy-700 hover:border-red-800 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </a>
+                </div>
+            </div>
+        </header>
+
+        <!-- KPI TELEMETRY STRIP -->
+        <div class="border-b border-navy-800/80 bg-navy-900/40 px-6 py-3.5 grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded bg-navy-850 border border-navy-800 text-slate-300 flex items-center justify-center shrink-0">
+                    <i data-lucide="server" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase font-mono tracking-wider text-slate-400">Gesamte Flotte</div>
+                    <div class="text-base font-extrabold text-white font-mono" x-text="hosts.length + ' Nodes'"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded bg-badger-emerald/10 border border-badger-emerald/20 text-badger-emerald flex items-center justify-center shrink-0">
+                    <i data-lucide="wifi" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase font-mono tracking-wider text-slate-400">Online & Verbunden</div>
+                    <div class="text-base font-extrabold text-badger-emerald font-mono" x-text="onlineCount() + ' Aktiv'"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded bg-badger-gold/10 border border-badger-gold/20 text-badger-gold flex items-center justify-center shrink-0">
+                    <i data-lucide="package" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase font-mono tracking-wider text-slate-400">Ausstehende Updates</div>
+                    <div class="text-base font-extrabold text-amber-400 font-mono" x-text="totalUpdatesCount() + ' Pakete'"></div>
+                    <div class="text-[10px] font-mono flex flex-wrap items-center gap-2 mt-0.5" x-show="totalUpdatesCount() > 0">
+                        <span title="Linux OS (apt/apk)" class="text-emerald-400" x-show="fleetCategoryCounts().linux > 0" x-text="'🐧 ' + fleetCategoryCounts().linux + ' Linux'"></span>
+                        <span title="3P Programme (winget)" class="text-blue-400" x-show="fleetCategoryCounts().winApps > 0" x-text="'📦 ' + fleetCategoryCounts().winApps + ' 3P'"></span>
+                        <span title="Windows Updates" class="text-indigo-400" x-show="fleetCategoryCounts().winOS > 0" x-text="'🪟 ' + fleetCategoryCounts().winOS + ' Win'"></span>
+                        <span title="Docker Container" class="text-purple-400" x-show="fleetCategoryCounts().docker > 0" x-text="'🐳 ' + fleetCategoryCounts().docker + ' Docker'"></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded bg-red-500/10 border border-red-500/20 text-red-400 flex items-center justify-center shrink-0">
+                    <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+                </div>
+                <div>
+                    <div class="text-[10px] uppercase font-mono tracking-wider text-slate-400">Reboot Anforderung</div>
+                    <div class="text-base font-extrabold text-red-400 font-mono" x-text="rebootCount() + ' Systeme'"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- MAIN SCROLLABLE CONTENT -->
+        <main class="flex-1 p-6 space-y-6 overflow-y-auto">
+
+            <!-- FILTER CHIPS & STATUS BAR -->
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                    <span class="text-slate-500 text-[11px] uppercase font-mono mr-1">Filter:</span>
+                    <button @click="statusFilter = 'all'" 
+                            class="px-2.5 py-1 rounded text-xs font-mono transition border"
+                            :class="statusFilter === 'all' ? 'bg-navy-800 text-white border-navy-700' : 'bg-transparent text-slate-400 border-transparent hover:border-navy-800'">
+                        Alle (<span x-text="hosts.length"></span>)
+                    </button>
+                    <button @click="statusFilter = 'online'" 
+                            class="px-2.5 py-1 rounded text-xs font-mono transition border"
+                            :class="statusFilter === 'online' ? 'bg-badger-emerald/10 text-badger-emerald border-badger-emerald/30' : 'bg-transparent text-slate-400 border-transparent hover:border-navy-800'">
+                        Online (<span x-text="onlineCount()"></span>)
+                    </button>
+                    <button @click="statusFilter = 'enrolled'" 
+                            class="px-2.5 py-1 rounded text-xs font-mono transition border"
+                            :class="statusFilter === 'enrolled' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' : 'bg-transparent text-slate-400 border-transparent hover:border-navy-800'">
+                        Gekoppelt (<span x-text="hosts.filter(h => h.is_enrolled).length"></span>)
+                    </button>
+                    <button @click="statusFilter = 'pending_enroll'" 
+                            class="px-2.5 py-1 rounded text-xs font-mono transition border"
+                            :class="statusFilter === 'pending_enroll' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'bg-transparent text-slate-400 border-transparent hover:border-navy-800'">
+                        Kopplung offen (<span x-text="hosts.filter(h => !h.is_enrolled).length"></span>)
+                    </button>
+                    <button @click="statusFilter = 'windows'" 
+                            class="px-2.5 py-1 rounded text-xs font-mono transition border"
+                            :class="statusFilter === 'windows' ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' : 'bg-transparent text-slate-400 border-transparent hover:border-navy-800'">
+                        Windows (<span x-text="hosts.filter(h => h.os_type === 'windows').length"></span>)
+                    </button>
+                    <button @click="statusFilter = 'linux'" 
+                            class="px-2.5 py-1 rounded text-xs font-mono transition border"
+                            :class="statusFilter === 'linux' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' : 'bg-transparent text-slate-400 border-transparent hover:border-navy-800'">
+                        Linux / Docker (<span x-text="hosts.filter(h => h.os_type === 'linux').length"></span>)
+                    </button>
+                    <button @click="statusFilter = 'reboot'" 
+                            class="px-2.5 py-1 rounded text-xs font-mono transition border"
+                            :class="statusFilter === 'reboot' ? 'bg-red-500/10 text-red-400 border-red-500/30' : 'bg-transparent text-slate-400 border-transparent hover:border-navy-800'">
+                        Reboot (<span x-text="rebootCount()"></span>)
+                    </button>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <template x-if="hosts.some(h => h.status === 'online' && h.has_agent_update)">
+                        <button @click="updateAllAgents()" 
+                                class="px-2.5 py-1 text-navy-950 font-bold rounded bg-emerald-500 hover:bg-emerald-400 transition text-xs flex items-center gap-1.5 font-mono shadow-sm animate-pulse"
+                                title="Alle veralteten Agenten automatisch auf die neueste Version aktualisieren">
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5 stroke-[2.5]"></i>
+                            <span>Alle Agenten updaten</span>
+                        </button>
+                    </template>
+                    <button @click="toggleAllDetails()" 
+                            class="px-2.5 py-1 text-slate-400 hover:text-white rounded bg-navy-900 hover:bg-navy-850 border border-navy-800 hover:border-navy-700 transition text-xs flex items-center gap-1.5 font-mono"
+                            title="Alle Host-Details aufklappen oder einklappen">
+                        <i :data-lucide="allExpanded ? 'fold-vertical' : 'unfold-vertical'" class="w-3.5 h-3.5 text-amber-400"></i>
+                        <span x-text="allExpanded ? 'Alle einklappen' : 'Alle aufklappen'"></span>
+                    </button>
+                    <button @click="refreshHosts()" class="p-1.5 text-slate-400 hover:text-white rounded bg-navy-900 border border-navy-800 transition text-xs flex items-center gap-1 font-mono">
+                        <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                        <span>Sync</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- VIEW 1: DENSE TABLE DISPLAY -->
+            <template x-if="displayMode === 'table'">
+                <div class="overflow-hidden rounded-xl border border-navy-800 bg-navy-900/60 shadow-lg">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead class="bg-navy-850 text-slate-400 uppercase text-[10px] font-mono tracking-wider border-b border-navy-800">
+                            <tr>
+                                <th class="py-3 px-4">Status</th>
+                                <th class="py-3 px-4">Host-Identifier & Kopplung</th>
+                                <th class="py-3 px-4">OS Platform</th>
+                                <th class="py-3 px-4">IP-Adresse</th>
+                                <th class="py-3 px-4">Ausstehend</th>
+                                <th class="py-3 px-4">Aktiver Auftrag</th>
+                                <th class="py-3 px-4 text-right">Aktionen</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-navy-800 font-mono text-slate-300">
+                            <template x-for="host in filteredHosts()" :key="host.id">
+                                <tr class="hover:bg-navy-850/60 transition">
+                                    <td class="py-3 px-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="w-2.5 h-2.5 rounded-full"
+                                                  :class="host.status === 'online' ? 'bg-badger-emerald shadow-sm shadow-emerald-500/50' : 'bg-slate-600'"></span>
+                                            <span class="text-[11px] capitalize" x-text="host.status"></span>
+                                        </div>
+                                    </td>
+                                    <td class="py-3 px-4">
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-bold text-white" x-text="host.id"></span>
+                                            <template x-if="host.is_enrolled">
+                                                <span class="text-badger-emerald text-[10px] flex items-center gap-0.5" title="Gekoppelt & Vertrauenswürdig">
+                                                    <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                                                    <span>Trusted</span>
+                                                </span>
+                                            </template>
+                                            <template x-if="!host.is_enrolled">
+                                                <span class="text-amber-400 text-[10px] flex items-center gap-0.5" title="Kopplung ausstehend">
+                                                    <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-amber-500"></i>
+                                                    <span>Pending</span>
+                                                </span>
+                                            </template>
+                                        </div>
+                                        <div class="text-[11px] text-slate-500 font-sans" x-text="host.hostname"></div>
+                                    </td>
+                                    <td class="py-3 px-4">
+                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-semibold border"
+                                              :class="host.os_type === 'windows' ? 'bg-blue-950/40 text-blue-300 border-blue-800/40' : 'bg-cyan-950/40 text-cyan-300 border-cyan-800/40'">
+                                            <i :data-lucide="host.os_type === 'windows' ? 'layout' : 'terminal'" class="w-3 h-3"></i>
+                                            <span x-text="host.os_type === 'windows' ? 'Windows' : 'Linux / Docker'"></span>
+                                        </span>
+                                    </td>
+                                    <td class="py-3 px-4 text-slate-400 font-mono text-[11px]" x-text="host.ip_address"></td>
+                                    <td class="py-3 px-4">
+                                        <div class="flex flex-col gap-1">
+                                            <div class="flex items-center gap-2">
+                                                <span class="px-2 py-0.5 rounded bg-navy-800 text-slate-200 font-bold text-[11px]" 
+                                                      x-text="host.available_updates ? host.available_updates.length : 0"></span>
+                                                <template x-if="host.requires_reboot">
+                                                    <span class="px-2 py-0.5 rounded bg-red-950/60 border border-red-700/50 text-red-300 text-[10px] font-semibold flex items-center gap-1">
+                                                        <i data-lucide="alert-triangle" class="w-3 h-3 text-red-400"></i>
+                                                        Reboot
+                                                    </span>
+                                                </template>
+                                            </div>
+                                            <div class="flex flex-wrap items-center gap-1 text-[10px] font-mono" x-show="host.available_updates && host.available_updates.length > 0">
+                                                <span x-show="getHostCategoryCounts(host).linux > 0" class="px-1 rounded bg-emerald-500/10 text-emerald-400" x-text="'🐧' + getHostCategoryCounts(host).linux" title="Linux OS"></span>
+                                                <span x-show="getHostCategoryCounts(host).winApps > 0" class="px-1 rounded bg-blue-500/10 text-blue-400" x-text="'📦' + getHostCategoryCounts(host).winApps" title="3P Apps"></span>
+                                                <span x-show="getHostCategoryCounts(host).winOS > 0" class="px-1 rounded bg-indigo-500/10 text-indigo-400" x-text="'🪟' + getHostCategoryCounts(host).winOS" title="Windows Updates"></span>
+                                                <span x-show="getHostCategoryCounts(host).docker > 0" class="px-1 rounded bg-purple-500/10 text-purple-400" x-text="'🐳' + getHostCategoryCounts(host).docker" title="Docker Container"></span>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="py-3 px-4 min-w-[200px]">
+                                        <template x-if="activeTasks[host.id]">
+                                            <div class="space-y-1">
+                                                <div class="flex justify-between text-[10px]">
+                                                    <span class="text-white font-semibold truncate max-w-[130px]" x-text="activeTasks[host.id].target"></span>
+                                                    <span class="text-amber-400 font-bold" x-text="activeTasks[host.id].progress_percent + '%'"></span>
+                                                </div>
+                                                <div class="w-full h-1.5 rounded-full bg-navy-800 overflow-hidden">
+                                                    <div class="h-full bg-amber-500 rounded-full transition-all duration-200" 
+                                                         :style="`width: ${activeTasks[host.id].progress_percent}%`"></div>
+                                                </div>
+                                            </div>
+                                        </template>
+                                        <template x-if="!activeTasks[host.id]">
+                                            <span class="text-slate-600 text-[11px]">— Inaktiv —</span>
+                                        </template>
+                                    </td>
+                                    <td class="py-3 px-4 text-right">
+                                        <div class="flex items-center justify-end gap-1.5 font-sans">
+                                            <button @click="scanHost(host.id)" title="System scannen" class="p-1.5 rounded hover:bg-navy-800 text-slate-400 hover:text-white transition">
+                                                <i data-lucide="radar" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                            <template x-if="host.status === 'online' && host.available_updates && host.available_updates.length > 0">
+                                                <button @click="triggerUpdateAll(host.id)" title="Alle Updates installieren" class="p-1.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-400 transition">
+                                                    <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </template>
+                                            <template x-if="host.status === 'online'">
+                                                <button @click="updateAgentBinary(host.id)" 
+                                                        :title="host.has_agent_update ? 'Agent v' + host.server_agent_version + ' installieren' : 'Agent neu installieren / aktualisieren'" 
+                                                        :class="host.has_agent_update ? 'bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-400 animate-pulse' : 'hover:bg-navy-800 text-slate-400 hover:text-white'"
+                                                        class="p-1.5 rounded transition">
+                                                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </template>
+                                            <button @click="deleteHost(host.id)" title="Host entfernen" class="p-1.5 rounded hover:bg-red-950/60 text-slate-400 hover:text-red-400 transition">
+                                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                            </button>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
+            </template>
+
+            <!-- VIEW 2: HIGH-PRECISION NODE CARDS -->
+            <template x-if="displayMode === 'cards'">
+                <div class="grid grid-cols-1 gap-5">
+                    <template x-for="host in filteredHosts()" :key="host.id">
+                        <div class="bg-navy-900 border border-navy-800 rounded-xl overflow-hidden transition shadow-lg hover:border-navy-700">
+                            
+                            <!-- Host Card Header Bar -->
+                            <div class="p-5 border-b border-navy-800/80 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-navy-900 via-navy-850 to-navy-900">
+                                <div class="flex items-center gap-3.5">
+                                    <div class="w-10 h-10 rounded-lg flex items-center justify-center font-bold border shrink-0"
+                                         :class="host.os_type === 'windows' ? 'bg-blue-950/60 border-blue-600/30 text-blue-400' : 'bg-cyan-950/60 border-cyan-600/30 text-cyan-400'">
+                                        <i :data-lucide="host.os_type === 'windows' ? 'layout' : 'terminal'" class="w-5 h-5"></i>
+                                    </div>
+                                    <div>
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="font-mono font-bold text-base text-white tracking-tight" x-text="host.id"></span>
+                                            
+                                            <!-- Connection Status -->
+                                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono border"
+                                                  :class="host.status === 'online' ? 'bg-badger-emerald/10 text-badger-emerald border-badger-emerald/30' : 'bg-navy-800 text-slate-400 border-navy-700'">
+                                                <span class="w-1.5 h-1.5 rounded-full" :class="host.status === 'online' ? 'bg-badger-emerald' : 'bg-slate-500'"></span>
+                                                <span x-text="host.status === 'online' ? 'ONLINE' : 'OFFLINE'"></span>
+                                            </span>
+
+                                            <!-- Mutual Trust Zero-Trust Badge -->
+                                            <template x-if="host.is_enrolled">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-badger-emerald/10 text-badger-emerald border border-badger-emerald/30">
+                                                    <i data-lucide="shield-check" class="w-3 h-3"></i>
+                                                    GEKOPPELT
+                                                </span>
+                                            </template>
+                                            <template x-if="!host.is_enrolled">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono bg-amber-500/10 text-amber-400 border border-amber-500/30">
+                                                    <i data-lucide="shield-alert" class="w-3 h-3 text-amber-500"></i>
+                                                    KOPPLUNG AUSSTEHEND
+                                                </span>
+                                            </template>
+
+                                            <!-- Reboot Alert Badge -->
+                                            <template x-if="host.requires_reboot">
+                                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-red-950/60 border border-red-500/40 text-red-300 text-[10px] font-bold font-mono">
+                                                    <i data-lucide="alert-triangle" class="w-3 h-3 text-red-400"></i>
+                                                    <span>REBOOT PENDING</span>
+                                                    <button @click="ackReboot(host.id)" class="ml-1 text-[9px] hover:text-white" title="Quittieren">✕</button>
+                                                </span>
+                                            </template>
+                                        </div>
+
+                                        <div class="flex items-center gap-3 text-xs text-slate-400 font-mono mt-1">
+                                            <span>Host: <strong class="text-slate-300 font-sans font-medium" x-text="host.hostname"></strong></span>
+                                            <span>•</span>
+                                            <span>IP: <strong class="text-slate-300" x-text="host.ip_address"></strong></span>
+                                            <span>•</span>
+                                            <span>Agent: <span class="text-amber-400" x-text="'v' + host.agent_version"></span></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Node Toolbar -->
+                                <div class="flex items-center gap-2">
+                                    <!-- Scan Button -->
+                                    <button @click="scanHost(host.id)"
+                                            class="px-3 py-1.5 rounded-lg bg-navy-800 hover:bg-navy-700 text-slate-200 border border-navy-700 text-xs font-semibold flex items-center gap-1.5 transition">
+                                        <i data-lucide="radar" class="w-3.5 h-3.5 text-cyan-400"></i>
+                                        <span>Scan</span>
+                                    </button>
+
+                                    <!-- Update All Button (only when updates available) -->
+                                    <template x-if="host.status === 'online' && host.available_updates && host.available_updates.length > 0">
+                                        <button @click="triggerUpdateAll(host.id)"
+                                                class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold text-xs flex items-center gap-1.5 transition shadow-sm">
+                                            <i data-lucide="download" class="w-3.5 h-3.5 stroke-[2.5]"></i>
+                                            <span>Alles updaten</span>
+                                        </button>
+                                    </template>
+
+                                    <!-- Agent Update / Reinstall Button -->
+                                    <template x-if="host.status === 'online'">
+                                        <button @click="updateAgentBinary(host.id)"
+                                                :class="host.has_agent_update ? 'bg-emerald-500 hover:bg-emerald-400 text-navy-950 font-bold animate-pulse' : 'bg-navy-800 hover:bg-navy-700 text-slate-300 border border-navy-700'"
+                                                class="px-3 py-1.5 rounded-lg text-xs flex items-center gap-1.5 transition shadow-sm"
+                                                :title="host.has_agent_update ? 'Neuere Agent-Version auf dem Server verfügbar!' : 'Agent-Binärdatei erneut installieren'">
+                                            <i data-lucide="sparkles" class="w-3.5 h-3.5 stroke-[2.5]"></i>
+                                            <span x-text="host.has_agent_update ? ('Agent v' + host.server_agent_version + ' installieren') : 'Agent neu installieren'"></span>
+                                        </button>
+                                    </template>
+
+                                    <!-- Delete Host Button -->
+                                    <button @click="deleteHost(host.id)"
+                                            class="p-1.5 rounded-lg bg-navy-800 hover:bg-red-950 text-slate-400 hover:text-red-400 border border-navy-700 hover:border-red-800 transition"
+                                            title="Host löschen">
+                                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Zero-Trust Kopplungs-Hinweis (Falls noch nicht gekoppelt) -->
+                            <template x-if="!host.is_enrolled && host.enrollment_token">
+                                <div class="mx-5 my-3 p-3.5 rounded-lg bg-amber-950/20 border border-amber-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono">
+                                    <div class="flex items-center gap-2.5 text-amber-400">
+                                        <i data-lucide="key" class="w-4 h-4 shrink-0 text-amber-400"></i>
+                                        <div>
+                                            <span>Kopplungs-Token: </span>
+                                            <span class="text-white font-bold select-all bg-navy-950 px-2 py-0.5 rounded border border-navy-800" x-text="host.enrollment_token"></span>
+                                        </div>
+                                    </div>
+                                    <button @click="copyEnrollCommand(host)" 
+                                            class="px-3 py-1.5 rounded bg-navy-850 hover:bg-navy-800 text-slate-200 border border-navy-700 text-xs font-sans font-semibold flex items-center gap-1.5 self-start sm:self-auto transition">
+                                        <i data-lucide="copy" class="w-3.5 h-3.5 text-amber-400"></i>
+                                        <span>Setup-Befehl kopieren</span>
+                                    </button>
+                                </div>
+                            </template>
+
+                            <!-- LIVE LADEBALKEN / HUD SECTION (Echtzeit-Ausführung) -->
+                            <template x-if="activeTasks[host.id]">
+                                <div class="p-4 mx-5 my-4 rounded-xl border bg-navy-950 shadow-inner relative overflow-hidden"
+                                     :class="{
+                                         'border-amber-500/40': activeTasks[host.id].status === 'running',
+                                         'border-badger-emerald/50': activeTasks[host.id].status === 'success',
+                                         'border-amber-400 bg-amber-950/20': activeTasks[host.id].status === 'waiting_user',
+                                         'border-red-500/50 bg-red-950/20': activeTasks[host.id].status === 'failed'
+                                     }">
+                                    
+                                    <div class="flex items-center justify-between mb-2">
+                                        <div class="flex items-center gap-2 font-mono">
+                                            <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-navy-850 text-slate-300 border border-navy-700"
+                                                  x-text="activeTasks[host.id].category"></span>
+                                            <span class="text-xs font-bold text-white" x-text="activeTasks[host.id].target"></span>
+                                        </div>
+
+                                        <div class="flex items-center gap-2">
+                                            <template x-if="activeTasks[host.id].status === 'waiting_user'">
+                                                <span class="text-[11px] font-mono font-bold px-2.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 animate-pulse">
+                                                    ⚠️ USER PROMPT ACTIVE (TRAY DIALOG)
+                                                </span>
+                                            </template>
+                                            <template x-if="activeTasks[host.id].status === 'running'">
+                                                <span class="text-[11px] font-mono font-bold text-cyan-400">
+                                                    EXECUTING...
+                                                </span>
+                                            </template>
+                                            <template x-if="activeTasks[host.id].status === 'success'">
+                                                <span class="text-[11px] font-mono font-bold text-badger-emerald">
+                                                    ✓ COMPLETED
+                                                </span>
+                                            </template>
+                                            <span class="text-sm font-mono font-black text-amber-400 ml-2" 
+                                                  x-text="activeTasks[host.id].progress_percent + '%'"></span>
+                                        </div>
+                                    </div>
+
+                                    <div class="w-full h-2 rounded bg-navy-850 overflow-hidden relative border border-navy-800">
+                                        <div class="h-full rounded transition-all duration-200 ease-out progress-striped"
+                                             :style="`width: ${activeTasks[host.id].progress_percent}%`"
+                                             :class="{
+                                                 'bg-gradient-to-r from-amber-500 to-amber-400': activeTasks[host.id].status === 'running' || activeTasks[host.id].status === 'success',
+                                                 'bg-amber-400': activeTasks[host.id].status === 'waiting_user',
+                                                 'bg-red-500': activeTasks[host.id].status === 'failed'
+                                             }">
+                                        </div>
+                                    </div>
+
+                                    <div class="mt-2 flex items-center justify-between text-[11px] font-mono text-slate-400">
+                                        <span class="truncate text-slate-300" x-text="activeTasks[host.id].message"></span>
+                                        <span class="text-slate-600 text-[10px]" x-text="'TASK: ' + activeTasks[host.id].task_id"></span>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- Available Packages / Containers -->
+                            <div class="p-5 pt-3">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+                                    <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400 font-semibold flex items-center gap-1.5">
+                                        <i data-lucide="layers" class="w-3.5 h-3.5 text-amber-500"></i>
+                                        <span>Ausstehende Updates</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-navy-800 text-slate-300 font-mono text-[10px] font-bold"
+                                              x-text="host.available_updates ? host.available_updates.length : 0"></span>
+                                    </span>
+
+                                    <!-- Category Summary Badges & Toggle Details -->
+                                    <template x-if="host.available_updates && host.available_updates.length > 0">
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <!-- Linux (apt / apk) -->
+                                            <template x-if="getHostCategoryCounts(host).linux > 0">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-[11px] font-mono font-semibold"
+                                                      title="Linux OS Updates (apt/apk)">
+                                                    <span>🐧 Linux:</span>
+                                                    <strong x-text="getHostCategoryCounts(host).linux"></strong>
+                                                </span>
+                                            </template>
+
+                                            <!-- 3P Programme (winget) -->
+                                            <template x-if="getHostCategoryCounts(host).winApps > 0">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-500/10 border border-blue-500/25 text-blue-300 text-[11px] font-mono font-semibold"
+                                                      title="Third-Party Programme (winget)">
+                                                    <span>📦 3P Apps:</span>
+                                                    <strong x-text="getHostCategoryCounts(host).winApps"></strong>
+                                                </span>
+                                            </template>
+                                            <template x-if="host.os_type === 'windows' && host.available_updates && host.available_updates.some(u => u.category === 'notice')">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-mono font-semibold"
+                                                      title="Winget fehlt auf diesem Windows-System.">
+                                                    <span>⚠️ Winget fehlt</span>
+                                                </span>
+                                            </template>
+
+                                            <!-- Windows Updates (windows_update) -->
+                                            <template x-if="getHostCategoryCounts(host).winOS > 0">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-indigo-500/10 border border-indigo-500/25 text-indigo-300 text-[11px] font-mono font-semibold"
+                                                      title="Windows System Updates">
+                                                    <span>🪟 Windows:</span>
+                                                    <strong x-text="getHostCategoryCounts(host).winOS"></strong>
+                                                </span>
+                                            </template>
+
+                                            <!-- Docker Containers -->
+                                            <template x-if="getHostCategoryCounts(host).docker > 0">
+                                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-purple-500/10 border border-purple-500/25 text-purple-300 text-[11px] font-mono font-semibold"
+                                                      title="Docker Container Updates">
+                                                    <span>🐳 Docker:</span>
+                                                    <strong x-text="getHostCategoryCounts(host).docker"></strong>
+                                                </span>
+                                            </template>
+
+                                            <!-- Toggle Details Button -->
+                                            <button @click="toggleHostDetails(host.id)"
+                                                    class="ml-1.5 px-2.5 py-1 rounded bg-navy-800 hover:bg-navy-750 text-slate-300 hover:text-white border border-navy-700 text-[11px] font-mono flex items-center gap-1.5 transition">
+                                                <span x-text="isHostExpanded(host.id) ? 'Details einklappen' : 'Details anzeigen (' + host.available_updates.length + ')'"></span>
+                                                <i :data-lucide="isHostExpanded(host.id) ? 'chevron-up' : 'chevron-down'" class="w-3.5 h-3.5 text-slate-400"></i>
+                                            </button>
+                                        </div>
+                                    </template>
+                                </div>
+
+                                <template x-if="!host.available_updates || host.available_updates.length === 0">
+                                    <div class="p-3 rounded-lg bg-navy-950/40 border border-navy-800/60 text-center text-xs text-slate-500 font-mono flex items-center justify-center gap-2">
+                                        <i data-lucide="check" class="w-4 h-4 text-badger-emerald/60"></i>
+                                        <span>System ist auf dem neuesten Stand. Keine ausstehenden Patches.</span>
+                                    </div>
+                                </template>
+
+                                <!-- Collapsible Detailed Updates Table -->
+                                <template x-if="host.available_updates && host.available_updates.length > 0 && isHostExpanded(host.id)">
+                                    <div class="overflow-hidden rounded-lg border border-navy-800 bg-navy-950/60 mt-3 animate-fadeIn">
+                                        <table class="w-full text-left text-xs font-mono">
+                                            <thead class="bg-navy-850/80 text-slate-400 text-[10px] uppercase border-b border-navy-800">
+                                                <tr>
+                                                    <th class="py-2 px-3">Typ</th>
+                                                    <th class="py-2 px-3">Paket / Image</th>
+                                                    <th class="py-2 px-3">Installiert</th>
+                                                    <th class="py-2 px-3">Neu</th>
+                                                    <th class="py-2 px-3 text-right">Aktion</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="divide-y divide-navy-800/80 text-slate-300">
+                                                <template x-for="item in host.available_updates" :key="item.id">
+                                                    <tr class="hover:bg-navy-800/30 transition">
+                                                        <td class="py-2 px-3">
+                                                            <span class="px-1.5 py-0.5 rounded text-[10px] font-bold"
+                                                                  :class="{
+                                                                      'bg-blue-500/20 text-blue-300': item.category === 'winget',
+                                                                      'bg-purple-500/20 text-purple-300': item.category === 'docker',
+                                                                      'bg-emerald-500/20 text-emerald-300': item.category === 'apt',
+                                                                      'bg-teal-500/20 text-teal-300': item.category === 'apk',
+                                                                      'bg-indigo-500/20 text-indigo-300': item.category === 'windows_update',
+                                                                      'bg-amber-500/20 text-amber-300 border border-amber-500/40': item.category === 'notice'
+                                                                  }"
+                                                                  x-text="item.category === 'winget' ? '3P App' : (item.category === 'windows_update' ? 'Windows' : (item.category === 'notice' ? 'Hinweis' : item.category))"></span>
+                                                        </td>
+                                                        <td class="py-2 px-3 font-sans font-medium text-white" x-text="item.name || item.id"></td>
+                                                        <td class="py-2 px-3 text-slate-400" x-text="item.current_version || '–'"></td>
+                                                        <td class="py-2 px-3 text-amber-400 font-bold" x-text="item.new_version || 'latest'"></td>
+                                                        <td class="py-2 px-3 text-right font-sans">
+                                                            <template x-if="item.category !== 'notice'">
+                                                                <button @click="triggerUpdate(host.id, item.id, item.category)"
+                                                                        class="px-2.5 py-1 rounded bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold text-[11px] transition shadow-sm">
+                                                                    Patch
+                                                                </button>
+                                                            </template>
+                                                            <template x-if="item.category === 'notice'">
+                                                                <span class="text-amber-400/80 text-[10px] font-mono italic">Info</span>
+                                                            </template>
+                                                        </td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </template>
+                            </div>
+
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <!-- TERMINAL LOG FEED -->
+            <div class="rounded-xl bg-navy-900 border border-navy-800 overflow-hidden shadow-xl">
+                <div class="px-4 py-2.5 bg-navy-850 border-b border-navy-800 flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                        <i data-lucide="terminal" class="w-4 h-4 text-amber-500"></i>
+                        <span class="text-xs font-mono font-bold text-slate-200 tracking-wider uppercase">Audit Telemetry & Agent Dispatch Log</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button @click="logs = []" class="text-[11px] font-mono text-slate-400 hover:text-white transition">Clear Logs</button>
+                    </div>
+                </div>
+                <div class="p-3 bg-navy-950 font-mono text-[11px] text-slate-300 h-44 overflow-y-auto space-y-1">
+                    <template x-for="log in logs" :key="log.id || log.message + Math.random()">
+                        <div class="flex items-start gap-2 leading-relaxed">
+                            <span class="text-slate-600 select-none" x-text="'[' + (log.created_at || 'now') + ']'"></span>
+                            <span class="font-bold shrink-0"
+                                  :class="{
+                                      'text-badger-emerald': log.level === 'INFO',
+                                      'text-amber-400': log.level === 'WARNING',
+                                      'text-red-400': log.level === 'ERROR'
+                                  }"
+                                  x-text="'[' + log.level + ']'"></span>
+                            <template x-if="log.host_id">
+                                <span class="text-cyan-400 shrink-0 font-semibold" x-text="'<' + log.host_id + '>'"></span>
+                            </template>
+                            <span class="text-slate-200 break-all" x-text="log.message"></span>
+                        </div>
+                    </template>
+                    <template x-if="logs.length === 0">
+                        <div class="text-slate-600 italic">Keine aktuellen Logs vorhanden.</div>
+                    </template>
+                </div>
+            </div>
+
+            <footer class="pt-6 pb-2 text-center font-mono text-[11px] text-slate-600">
+                HoneyBadger • © 2026 OeTeJr • MIT License
+            </footer>
+        </main>
+    </div>
+
+    <!-- MODAL: CREATE HOST -->
+    <div x-show="showCreateHostModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-sm">
+        <div class="bg-navy-900 border border-navy-800 rounded-xl max-w-md w-full p-6 shadow-2xl space-y-4" @click.away="showCreateHostModal = false">
+            <div class="flex items-center justify-between pb-3 border-b border-navy-800">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="plus-circle" class="w-5 h-5 text-amber-400"></i>
+                    <h3 class="font-bold text-sm text-white tracking-wide uppercase font-mono">Host anlegen & Token generieren</h3>
+                </div>
+                <button @click="showCreateHostModal = false" class="text-slate-500 hover:text-white">✕</button>
+            </div>
+
+            <form @submit.prevent="createHost()" class="space-y-4 text-xs font-mono">
+                <div>
+                    <label class="block font-semibold uppercase text-slate-400 mb-1 text-[10px]">Host-ID (Eindeutiger Bezeichner)*</label>
+                    <input type="text" x-model="newHost.id" required placeholder="z. B. win-client-02"
+                           class="w-full px-3 py-2 rounded-lg bg-navy-950 border border-navy-800 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500 font-mono">
+                    <p class="text-[10px] text-slate-500 mt-1 font-sans">Muss mit der Umgebungsvariable HONEYBADGER_HOST_ID übereinstimmen.</p>
+                </div>
+
+                <div>
+                    <label class="block font-semibold uppercase text-slate-400 mb-1 text-[10px]">Hostname / Anzeigename*</label>
+                    <input type="text" x-model="newHost.hostname" required placeholder="z. B. DESKTOP-PROD-01"
+                           class="w-full px-3 py-2 rounded-lg bg-navy-950 border border-navy-800 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500 font-sans">
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-semibold uppercase text-slate-400 mb-1 text-[10px]">Betriebssystem</label>
+                        <select x-model="newHost.os_type"
+                                class="w-full px-3 py-2 rounded-lg bg-navy-950 border border-navy-800 text-slate-200 focus:outline-none focus:border-amber-500 font-sans">
+                            <option value="windows">Windows (Winget / Updates)</option>
+                            <option value="linux">Linux (with Docker)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block font-semibold uppercase text-slate-400 mb-1 text-[10px]">IP-Adresse</label>
+                        <input type="text" x-model="newHost.ip_address" placeholder="192.168.1.100"
+                               class="w-full px-3 py-2 rounded-lg bg-navy-950 border border-navy-800 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500 font-mono">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-semibold uppercase text-slate-400 mb-1 text-[10px]">Individueller Kopplungs-Token (Optional)</label>
+                    <input type="text" x-model="newHost.enrollment_token" placeholder="Automatisch generieren..."
+                           class="w-full px-3 py-2 rounded-lg bg-navy-950 border border-navy-800 text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500 font-mono">
+                    <p class="text-[10px] text-slate-500 mt-1 font-sans">Wird bei Erstverbindung des Agenten gegen ein permanentes Geheimnis eingetauscht.</p>
+                </div>
+
+                <div class="pt-3 border-t border-navy-800 flex items-center justify-end gap-2 font-sans">
+                    <button type="button" @click="showCreateHostModal = false" class="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-slate-300 font-semibold text-xs">
+                        Abbrechen
+                    </button>
+                    <button type="submit" class="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-navy-950 font-bold text-xs shadow-md">
+                        Host autorisieren & anlegen
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: AGENT DEPLOYMENT ONE-LINER -->
+    <div x-show="showInstallModal" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-navy-950/80 backdrop-blur-sm">
+        <div class="bg-navy-900 border border-navy-800 rounded-xl max-w-2xl w-full p-6 shadow-2xl space-y-5" @click.away="showInstallModal = false">
+            <div class="flex items-center justify-between pb-3 border-b border-navy-800">
+                <div class="flex items-center gap-2">
+                    <i data-lucide="terminal" class="w-5 h-5 text-cyan-400"></i>
+                    <h3 class="font-bold text-sm text-white tracking-wide uppercase font-mono">Agent Installation & Onboarding</h3>
+                </div>
+                <button @click="showInstallModal = false" class="text-slate-500 hover:text-white">✕</button>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block font-mono text-[10px] font-bold uppercase text-slate-400 tracking-wider mb-1.5">
+                        Linux Host (systemd Service + APT + Docker Sock)
+                    </label>
+                    <div class="p-3 rounded-lg bg-navy-950 border border-navy-800 font-mono text-xs text-badger-emerald flex items-center justify-between">
+                        <code x-text="`curl -sL ${window.location.origin}/install.sh | sudo bash`"></code>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-mono text-[10px] font-bold uppercase text-slate-400 tracking-wider mb-1.5">
+                        Windows Client (SYSTEM Service + Winget + User Tray Helper)
+                    </label>
+                    <div class="p-3 rounded-lg bg-navy-950 border border-navy-800 font-mono text-xs text-blue-400 flex items-center justify-between">
+                        <code x-text="`irm &quot;${window.location.origin}/install.ps1&quot; | iex`"></code>
+                    </div>
+                </div>
+
+                <div class="pt-2 border-t border-navy-800/60">
+                    <label class="block font-mono text-[10px] font-bold uppercase text-red-400 tracking-wider mb-1.5">
+                        Linux Deinstallation (Sauberer Reset)
+                    </label>
+                    <div class="p-3 rounded-lg bg-navy-950 border border-red-950/40 font-mono text-xs text-red-400 flex items-center justify-between">
+                        <code x-text="`curl -sL ${window.location.origin}/uninstall.sh | sudo bash`"></code>
+                    </div>
+                </div>
+            </div>
+
+            <div class="pt-3 border-t border-navy-800 flex justify-end">
+                <button @click="showInstallModal = false" class="px-4 py-2 rounded-lg bg-navy-800 hover:bg-navy-700 text-slate-300 text-xs font-semibold">
+                    Schließen
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- SCRIPT LOGIC -->
+    <script>
+        function honeyBadgerConsole() {
+            return {
+                wsConnected: false,
+                socket: null,
+                hosts: [],
+                activeTasks: {},
+                logs: [],
+                searchQuery: '',
+                statusFilter: 'all',
+                displayMode: 'cards',
+                sidebarCollapsed: false,
+                expandedHosts: {},
+                allExpanded: false,
+                showInstallModal: false,
+                showCreateHostModal: false,
+                newHost: {
+                    id: '',
+                    hostname: '',
+                    os_type: 'windows',
+                    ip_address: '192.168.1.100',
+                    enrollment_token: ''
+                },
+
+                initWebSocket() {
+                    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                    const wsUrl = `${protocol}//${window.location.host}/ws/dashboard`;
+                    this.socket = new WebSocket(wsUrl);
+
+                    this.socket.onopen = () => {
+                        this.wsConnected = true;
+                    };
+
+                    this.socket.onclose = () => {
+                        this.wsConnected = false;
+                        setTimeout(() => this.initWebSocket(), 3000);
+                    };
+
+                    this.socket.onerror = () => {
+                        this.wsConnected = false;
+                    };
+
+                    this.socket.onmessage = (event) => {
+                        try {
+                            const packet = JSON.parse(event.data);
+                            this.handleServerEvent(packet);
+                        } catch (e) {
+                            console.error("Failed to parse WS packet:", e);
+                        }
+                    };
+
+                    this.$nextTick(() => {
+                        lucide.createIcons();
+                    });
+                },
+
+                handleServerEvent(packet) {
+                    const ev = packet.event;
+                    const data = packet.data;
+
+                    if (ev === 'init_state') {
+                        this.hosts = data.hosts || [];
+                        this.logs = data.logs || [];
+                        this.activeTasks = data.active_tasks || {};
+                    } else if (ev === 'hosts_update') {
+                        this.hosts = data;
+                    } else if (ev === 'audit_log') {
+                        this.logs.unshift({
+                            host_id: data.host_id,
+                            task_id: data.task_id || '',
+                            level: data.level || 'INFO',
+                            message: data.message,
+                            created_at: data.created_at || new Date().toLocaleTimeString()
+                        });
+                        if (this.logs.length > 50) this.logs.pop();
+                    } else if (ev === 'progress_update') {
+                        const hostId = data.host_id;
+                        this.activeTasks[hostId] = data;
+
+                        this.logs.unshift({
+                            host_id: hostId,
+                            task_id: data.task_id,
+                            level: data.status === 'failed' ? 'ERROR' : (data.status === 'waiting_user' ? 'WARNING' : 'INFO'),
+                            message: `[${data.category}] ${data.target}: ${data.message} (${data.progress_percent}%)`,
+                            created_at: new Date().toLocaleTimeString()
+                        });
+
+                        if (this.logs.length > 50) this.logs.pop();
+
+                        if (data.status === 'success' || data.status === 'failed') {
+                            setTimeout(() => {
+                                this.refreshHosts();
+                            }, 1000);
+                        }
+                    }
+
+                    this.$nextTick(() => {
+                        lucide.createIcons();
+                    });
+                },
+
+                filteredHosts() {
+                    return this.hosts.filter(h => {
+                        if (this.searchQuery) {
+                            const q = this.searchQuery.toLowerCase();
+                            const matchesId = (h.id || '').toLowerCase().includes(q);
+                            const matchesHost = (h.hostname || '').toLowerCase().includes(q);
+                            const matchesIp = (h.ip_address || '').toLowerCase().includes(q);
+                            const matchesToken = (h.enrollment_token || '').toLowerCase().includes(q);
+                            const matchesPackages = (h.available_updates || []).some(u => 
+                                (u.name || '').toLowerCase().includes(q) || (u.id || '').toLowerCase().includes(q)
+                            );
+                            if (!matchesId && !matchesHost && !matchesIp && !matchesToken && !matchesPackages) return false;
+                        }
+
+                        if (this.statusFilter === 'online' && h.status !== 'online') return false;
+                        if (this.statusFilter === 'enrolled' && !h.is_enrolled) return false;
+                        if (this.statusFilter === 'pending_enroll' && h.is_enrolled) return false;
+                        if (this.statusFilter === 'windows' && h.os_type !== 'windows') return false;
+                        if (this.statusFilter === 'linux' && h.os_type !== 'linux') return false;
+                        if (this.statusFilter === 'reboot' && !h.requires_reboot) return false;
+
+                        return true;
+                    });
+                },
+
+                onlineCount() {
+                    return this.hosts.filter(h => h.status === 'online').length;
+                },
+
+                totalUpdatesCount() {
+                    return this.hosts.reduce((acc, h) => acc + (h.available_updates ? h.available_updates.length : 0), 0);
+                },
+
+                rebootCount() {
+                    return this.hosts.filter(h => h.requires_reboot).length;
+                },
+
+                getHostCategoryCounts(host) {
+                    const upds = host.available_updates || [];
+                    let linux = 0;   // apt + apk
+                    let docker = 0;  // docker
+                    let winApps = 0; // winget (3P Programme)
+                    let winOS = 0;   // windows_update
+                    for (const u of upds) {
+                        const cat = (u.category || '').toLowerCase();
+                        if (cat === 'apt' || cat === 'apk') linux++;
+                        else if (cat === 'docker') docker++;
+                        else if (cat === 'winget') winApps++;
+                        else if (cat === 'windows_update') winOS++;
+                    }
+                    return { linux, docker, winApps, winOS, total: upds.length };
+                },
+
+                fleetCategoryCounts() {
+                    let linux = 0;
+                    let docker = 0;
+                    let winApps = 0;
+                    let winOS = 0;
+                    for (const h of this.hosts) {
+                        const c = this.getHostCategoryCounts(h);
+                        linux += c.linux;
+                        docker += c.docker;
+                        winApps += c.winApps;
+                        winOS += c.winOS;
+                    }
+                    return { linux, docker, winApps, winOS, total: linux + docker + winApps + winOS };
+                },
+
+                toggleHostDetails(hostId) {
+                    this.expandedHosts[hostId] = !this.expandedHosts[hostId];
+                    this.$nextTick(() => lucide.createIcons());
+                },
+
+                isHostExpanded(hostId) {
+                    return !!this.expandedHosts[hostId];
+                },
+
+                toggleAllDetails() {
+                    this.allExpanded = !this.allExpanded;
+                    for (const h of this.hosts) {
+                        this.expandedHosts[h.id] = this.allExpanded;
+                    }
+                    this.$nextTick(() => lucide.createIcons());
+                },
+
+                async refreshHosts() {
+                    try {
+                        const res = await fetch('/api/hosts');
+                        if (res.ok) {
+                            this.hosts = await res.json();
+                            this.$nextTick(() => lucide.createIcons());
+                        }
+                    } catch (e) {
+                        console.error(e);
+                    }
+                },
+
+                async createHost() {
+                    try {
+                        const res = await fetch('/api/hosts', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(this.newHost)
+                        });
+                        const data = await res.json();
+                        if (res.ok) {
+                            this.showCreateHostModal = false;
+                            const createdId = this.newHost.id;
+                            const createdOs = this.newHost.os_type;
+                            const token = data.enrollment_token;
+                            
+                            // Reset form AFTER capturing values
+                            this.newHost = { id: '', hostname: '', os_type: 'windows', ip_address: '192.168.1.100', enrollment_token: '' };
+                            this.refreshHosts();
+
+                            // Show token setup command based on the created OS
+                            const isWin = (createdOs === 'windows');
+                            const cmd = isWin 
+                                ? `irm "${window.location.origin}/install.ps1?token=${token}&host_id=${createdId}" | iex`
+                                : `curl -sL "${window.location.origin}/install.sh?token=${token}&host_id=${createdId}" | sudo bash`;
+
+                            navigator.clipboard.writeText(cmd);
+                            alert(`Host '${createdId}' (${isWin ? 'Windows' : 'Linux'}) erfolgreich angelegt!\n\nKopplungs-Token: ${token}\n\nDer One-Liner Installationsbefehl wurde in die Zwischenablage kopiert:\n\n${cmd}`);
+                        } else {
+                            alert(data.detail || "Fehler beim Anlegen des Hosts");
+                        }
+                    } catch (e) {
+                        alert("Netzwerkfehler: " + e);
+                    }
+                },
+
+                async revokeHost(hostId) {
+                    if (!confirm(`Möchten Sie die Kopplung für '${hostId}' wirklich aufheben? Der Agent verliert den Zugriff, bis er erneut mit einem neuen Token eingerichtet wird.`)) {
+                        return;
+                    }
+                    try {
+                        const res = await fetch(`/api/hosts/${encodeURIComponent(hostId)}/revoke`, { method: 'POST' });
+                        const data = await res.json();
+                        if (res.ok) {
+                            alert(`Kopplung widerrufen!\nNeuer Kopplungs-Token: ${data.enrollment_token}`);
+                            this.refreshHosts();
+                        } else {
+                            alert(data.detail || "Fehler beim Widerrufen der Kopplung");
+                        }
+                    } catch (e) {
+                        alert("Fehler: " + e);
+                    }
+                },
+
+                copyEnrollCommand(host) {
+                    const isWin = host.os_type === 'windows';
+                    const cmd = isWin 
+                        ? `irm "${window.location.origin}/install.ps1?token=${host.enrollment_token}&host_id=${host.id}" | iex`
+                        : `curl -sL "${window.location.origin}/install.sh?token=${host.enrollment_token}&host_id=${host.id}" | sudo bash`;
+                    
+                    navigator.clipboard.writeText(cmd);
+                    alert(`Installationsbefehl für Host '${host.id}' kopiert:\n\n${cmd}`);
+                },
+
+                async deleteHost(hostId) {
+                    if (!confirm(`Möchten Sie den Host '${hostId}' wirklich aus HoneyBadger entfernen?`)) {
+                        return;
+                    }
+                    try {
+                        const res = await fetch(`/api/hosts/${encodeURIComponent(hostId)}`, {
+                            method: 'DELETE'
+                        });
+                        const data = await res.json();
+                        if (res.ok) {
+                            this.refreshHosts();
+                        } else {
+                            alert(data.detail || "Fehler beim Löschen des Hosts");
+                        }
+                    } catch (e) {
+                        alert("Netzwerkfehler: " + e);
+                    }
+                },
+
+                async updateAgentBinary(hostId) {
+                    if (!confirm(`Möchten Sie den Agenten auf '${hostId}' über das Dashboard aktualisieren?`)) {
+                        return;
+                    }
+                    try {
+                        const res = await fetch(`/api/agent-self-update/${encodeURIComponent(hostId)}`, { method: 'POST' });
+                        const data = await res.json();
+                        if (res.ok) {
+                            alert(`Update-Befehl an '${hostId}' übermittelt!`);
+                        } else {
+                            alert(data.detail || "Fehler beim Ausführen des Agent-Updates");
+                        }
+                    } catch (e) {
+                        alert("Netzwerkfehler: " + e);
+                    }
+                },
+
+                async updateAllAgents() {
+                    const outdated = this.hosts.filter(h => h.status === 'online' && h.has_agent_update);
+                    if (outdated.length === 0) {
+                        alert("Alle verbundenen Agenten sind bereits auf dem neuesten Stand!");
+                        return;
+                    }
+                    const srvVer = this.hosts[0]?.server_agent_version || '';
+                    if (!confirm(`Möchten Sie ${outdated.length} veraltete(n) Agent(en) jetzt remote auf Version v${srvVer} aktualisieren?`)) {
+                        return;
+                    }
+                    try {
+                        const res = await fetch('/api/agent-self-update-all', { method: 'POST' });
+                        const data = await res.json();
+                        if (res.ok) {
+                            alert(data.message || `Update-Befehle an ${data.updated_count} Agent(en) gesendet!`);
+                        } else {
+                            alert(data.detail || "Fehler beim Ausführen der Updates");
+                        }
+                    } catch (e) {
+                        alert("Netzwerkfehler: " + e);
+                    }
+                },
+
+                async triggerUpdate(hostId, target, category) {
+                    try {
+                        const res = await fetch('/api/update', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ host_id: hostId, target: target, category: category })
+                        });
+                        const data = await res.json();
+                        if (!res.ok) {
+                            alert(data.detail || "Update fehlgeschlagen");
+                        }
+                    } catch (e) {
+                        alert("Update Trigger Fehler: " + e);
+                    }
+                },
+
+                async triggerUpdateAll(hostId) {
+                    if (!confirm(`Möchten Sie wirklich alle anstehenden Updates auf '${hostId}' installieren?`)) {
+                        return;
+                    }
+                    try {
+                        const res = await fetch(`/api/update-all/${encodeURIComponent(hostId)}`, { method: 'POST' });
+                        const data = await res.json();
+                        if (res.ok) {
+                            alert(`Update-Befehl für alle Pakete an '${hostId}' gesendet!`);
+                        } else {
+                            alert(data.detail || "Fehler beim Starten der Updates");
+                        }
+                    } catch (e) {
+                        alert("Netzwerkfehler: " + e);
+                    }
+                },
+
+                async scanHost(hostId) {
+                    try {
+                        const res = await fetch(`/api/scan/${hostId}`, { method: 'POST' });
+                        const data = await res.json();
+                        if (!res.ok) alert(data.detail || "Scan Fehler");
+                    } catch (e) {
+                        alert("Scan Trigger Fehler: " + e);
+                    }
+                },
+
+                async scanAllHosts() {
+                    const onlineHosts = this.hosts.filter(h => h.status === 'online');
+                    if (onlineHosts.length === 0) {
+                        alert("Keine Hosts online zum Scannen.");
+                        return;
+                    }
+                    for (const h of onlineHosts) {
+                        this.scanHost(h.id);
+                    }
+                },
+
+                async ackReboot(hostId) {
+                    try {
+                        await fetch(`/api/reboot-ack/${hostId}`, { method: 'POST' });
+                        this.refreshHosts();
+                    } catch (e) {
+                        console.error(e);
+                    }
+                }
+            };
+        }
+    </script>
+</body>
+</html>
