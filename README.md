@@ -8,6 +8,7 @@
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-asyncpg-336791?logo=postgresql)](https://www.postgresql.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Tests](https://img.shields.io/badge/tests-16%20passed-brightgreen?logo=pytest)](tests/)
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20HoneyBadger-ff5e5b?logo=ko-fi&logoColor=white)](https://ko-fi.com/oetejr)
 
 **HoneyBadger** ist ein selbstgehostetes, lizenzfreies Patch-Management- und Docker-Update-System für Homelabs und kleine bis mittlere IT-Umgebungen.  
 Alle verwalteten Clients (**Debian/Ubuntu**, **Alpine Linux**, **Docker-Hosts**, **Windows 10/11**) verbinden sich ausschließlich **ausgehend per WebSocket (WSS/WS)** zum zentralen Server.
@@ -263,6 +264,8 @@ Die Test-Suite deckt API-Routen, Authentifizierung, Parser (APT, Docker, Winget,
 
 ---
 
-## 📄 Lizenz
+## 📄 Lizenz & Unterstützung
 
 Dieses Projekt steht unter der [MIT-Lizenz](LICENSE) – Copyright © 2026 OeTeJr.
+
+Wenn dir HoneyBadger hilft, freue ich mich über einen Kaffee auf [Ko-fi](https://ko-fi.com/oetejr) ☕.
